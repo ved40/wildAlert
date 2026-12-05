@@ -135,12 +135,18 @@ test('protected routes: no token is 401, a bad token is 401 INVALID_TOKEN', asyn
 });
 
 test('public push-config returns unconfigured cleanly when Firebase is not set', async () => {
-  const res = await fetch(`${base}/api/public/push-config`);
-  assert.equal(res.status, 200);
-  const body = await json(res);
-  assert.equal(body.configured, false);
-  assert.equal(body.firebaseConfig, null);
-  assert.equal(body.vapidKey, null);
+  const origSa = config.notify.fcm.serviceAccount;
+  config.notify.fcm.serviceAccount = null;
+  try {
+    const res = await fetch(`${base}/api/public/push-config`);
+    assert.equal(res.status, 200);
+    const body = await json(res);
+    assert.equal(body.configured, false);
+    assert.equal(body.firebaseConfig, null);
+    assert.equal(body.vapidKey, null);
+  } finally {
+    config.notify.fcm.serviceAccount = origSa;
+  }
 });
 
 test('report: missing location and animal type are both reported', async () => {
