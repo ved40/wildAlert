@@ -1,0 +1,25 @@
+# docker compose up -d --build
+# Create .env next to this file (see DEPLOYMENT.md). Data lives in named volumes.
+services:
+  mongo:
+    image: mongo:7
+    restart: unless-stopped
+    volumes: [mongo-data:/data/db]
+    healthcheck:
+      test: ["CMD", "mongosh", "--quiet", "--eval", "db.adminCommand('ping').ok"]
+      interval: 10s
+      retries: 5
+  app:
+    build: .
+    restart: unless-stopped
+    depends_on:
+      mongo: { condition: service_healthy }
+    env_file: .env
+    environment:
+      MONGO_URI: mongodb://mongo:27017/wildlife_rescue
+      PORT: "5000"
+    ports: ["5000:5000"]
+    volumes: [uploads:/app/server/uploads]
+volumes:
+  mongo-data:
+  uploads:

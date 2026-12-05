@@ -1,0 +1,7 @@
+**/node_modules
+**/.env
+server/firebase-service-account.json
+client/dist
+server/uploads/*
+docs
+.git

@@ -1,0 +1,47 @@
+@tailwind base;
+@tailwind components;
+@tailwind utilities;
+
+@layer base {
+  body {
+    font-feature-settings: 'cv02', 'cv03', 'cv04', 'cv11';
+  }
+}
+
+@layer components {
+  .btn {
+    @apply inline-flex min-h-[42px] items-center justify-center gap-2 rounded-lg px-4 py-2 text-sm font-semibold tracking-[-0.01em] transition-all duration-150
+      focus:outline-none focus-visible:ring-2 focus-visible:ring-forest-600 focus-visible:ring-offset-2
+      active:scale-[0.99] disabled:cursor-not-allowed disabled:opacity-50 disabled:active:scale-100;
+  }
+  .btn-primary {
+    @apply btn bg-forest-700 text-white shadow-sm hover:bg-forest-800;
+  }
+  .btn-secondary {
+    @apply btn border border-stone-300/90 bg-white text-stone-700 shadow-2xs hover:border-stone-400 hover:bg-stone-50;
+  }
+  .btn-danger {
+    @apply btn bg-red-600 text-white shadow-sm hover:bg-red-700;
+  }
+  .input {
+    @apply min-h-[42px] w-full rounded-lg border border-stone-300/90 bg-white px-3.5 py-2 text-sm text-stone-900
+      placeholder:text-stone-400 transition-colors focus:border-forest-600 focus:outline-none focus:ring-2 focus:ring-forest-600/15;
+  }
+  .label {
+    @apply mb-1.5 block text-[13px] font-semibold text-stone-700;
+  }
+  .card {
+    @apply rounded-2xl border border-[#E5E0D5] bg-white p-4 shadow-card sm:p-6;
+  }
+  .section-step {
+    @apply inline-flex h-6 w-6 shrink-0 items-center justify-center rounded-md bg-forest-50 font-mono text-xs font-semibold text-forest-800 ring-1 ring-forest-200/80;
+  }
+}
+
+.shadow-2xs {
+  box-shadow: 0 1px 1px rgba(18, 30, 22, 0.03);
+}
+
+.leaflet-container {
+  font-family: inherit;
+}

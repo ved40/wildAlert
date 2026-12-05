@@ -1,0 +1,18 @@
+0 verbose cli /usr/bin/node /usr/bin/npm
+1 info using npm@10.9.9
+2 info using node@v22.23.5
+3 silly config load:file:/usr/lib/node_modules/npm/npmrc
+4 silly config load:file:/opt/npm-tools/.npmrc
+5 silly config load:file:/root/.npmrc
+6 silly config load:file:/usr/etc/npmrc
+7 verbose title npm config get registry
+8 verbose argv "config" "get" "registry"
+9 verbose logfile logs-max:10 dir:/home/claude/.npm/_logs/2026-11-17T20_49_32_009Z-
+10 verbose logfile /home/claude/.npm/_logs/2026-11-17T20_49_32_009Z-debug-0.log
+11 silly logfile done cleaning log files
+12 verbose cwd /opt/npm-tools
+13 verbose os Linux 6.18.60-ant.4
+14 verbose node v22.23.5
+15 verbose npm  v10.9.9
+16 verbose exit 0
+17 info ok

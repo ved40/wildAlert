@@ -1,0 +1,126 @@
+\documentclass[11pt,a4paper]{article}
+\usepackage[margin=0.9in]{geometry}
+\usepackage[T1]{fontenc}
+\usepackage{lmodern,microtype,xcolor,booktabs,array,tabularx,enumitem,amssymb,fancyhdr}
+\usepackage[colorlinks=true,urlcolor=blue!50!black,linkcolor=black]{hyperref}
+\definecolor{forest}{HTML}{16302B}
+\definecolor{terracotta}{HTML}{B5502C}
+\setlength{\parindent}{0pt}\setlength{\parskip}{0.5em}
+\pagestyle{fancy}\fancyhf{}
+\fancyhead[L]{\small WildAlert: Phase II evaluation prep pack}
+\fancyhead[R]{\small 25 Nov 2026, 5:15--7:00 pm}
+\fancyfoot[C]{\thepage}
+\newcommand{\todo}[1]{\textbf{\textcolor{terracotta}{[#1]}}}
+\newcommand{\qa}[2]{\textbf{Q. #1}\\ #2\par\vspace{0.2em}}
+\newcommand{\chk}{$\square$}
+
+\begin{document}
+{\Large\textbf{\textcolor{forest}{Phase II Evaluation Prep Pack}}}\\
+WildAlert, Community Project, SIT Tumakuru, 2026--27
+
+\section*{1. The rules that matter most}
+\begin{itemize}[itemsep=0.1em]
+\item Evaluation: \textbf{25 November 2026, 5:15 pm to 7:00 pm}. Meet your project panel convener on the day. Every member must attend, on time, in formal dress.
+\item \textbf{Only claim work actually done in the field.} The circular says this explicitly. A small honest result beats a large invented one.
+\item Every member must present a part, and the viva can ask \textbf{anyone} about \textbf{any} part.
+\item Submit the report draft to your Guide well before the date so there is time for corrections.
+\end{itemize}
+
+\section*{2. Marks and what to have ready}
+\renewcommand{\arraystretch}{1.25}
+\begin{tabularx}{\textwidth}{@{}p{0.5cm}Xp{1.1cm}p{2.6cm}@{}}
+\toprule
+ & \textbf{Item and what to have ready} & \textbf{Marks} & \textbf{Marked by}\\
+\midrule
+\chk & \textbf{Thematic area.} Theme, why this community, the need you observed, link to engineering (deck slides 2--3) & 5 & Panel\\
+\chk & \textbf{Proposal, scope, problem statement.} Two-sentence problem, who is affected, measurable objectives, in and out of scope, timeline (slides 4--6) & 10 & Panel\\
+\chk & \textbf{Feasibility, sustainability, field survey, implementation.} Real survey data, photos, forms, interview notes, cost estimate, who maintains it, progress against plan (slides 7--10, 12--13) & \textbf{25} & Panel\\
+\chk & \textbf{Methodology and design.} Step-by-step method, diagrams, tools and why (slide 11) & 10 & Panel\\
+\chk & \textbf{Project report.} Draft to Guide early; covers every item above & 10 & Guide only\\
+\chk & \textbf{Oral presentation.} Every member speaks, within time, few words, visuals & 10 & Panel\\
+\chk & \textbf{Viva-voce.} Any question, any part & 5 & Panel\\
+\chk & \textbf{Regularity and field contribution.} Project diary, visits, Guide meetings & 20 & Guide only\\
+\bottomrule
+\end{tabularx}
+
+Part A (65 marks) is marked for the whole group; Part B (35 marks) is individual.
+
+\section*{3. What to fill in before the day}
+The deck and report mark every blank in terracotta brackets. Real information only you have:
+\begin{itemize}[itemsep=0.1em]
+\item[\chk] Team name, member names and USNs, guide name (deck slide 1, report cover)
+\item[\chk] Community name, population with its source, a photo or map (slide 3)
+\item[\chk] Survey numbers: how many surveyed in each group, dates, visits, charts, quotes (slides 4, 7, 8)
+\item[\chk] Phase I recap from your own Phase I submission (slide 6)
+\item[\chk] Real cost figures: hosting, optional photo-triage service, domain (slide 9)
+\item[\chk] A named maintaining organisation and evidence they agreed (slide 10)
+\item[\chk] Dated field evidence and pilot numbers (slides 12--13)
+\item[\chk] Each member's specific contribution (slide 14)
+\item[\chk] Support or permission letters from the community or organisations
+\item[\chk] Project diary, signed by your Guide
+\end{itemize}
+
+\section*{4. Suggested timeline to 25 November}
+\begin{tabularx}{\textwidth}{@{}lX@{}}
+\toprule
+\textbf{By} & \textbf{Do}\\
+\midrule
+17 Nov & Finish survey interviews; enter every paper form in the app's Survey page\\
+18 Nov & Pull charts from Survey results; draft report to the Guide\\
+20 Nov & Deck filled with real data; pilot test reports done; Guide feedback on report\\
+22 Nov & Full group rehearsal with a timer; each member answers viva questions on another member's part\\
+24 Nov & Final report; practise the live demo twice; charge devices; check internet and a backup plan\\
+\bottomrule
+\end{tabularx}
+
+\section*{5. Live demonstration script (about 5 minutes)}
+\textbf{Set up once, the day before.} Run the demo on a \emph{separate database}: give it its own name in \texttt{MONGO\_URI}, for example \texttt{wildlife\_rescue\_demo}, and run \texttt{npm run seed}, so rehearsal reports never mix with your real pilot data. Show real pilot numbers from your real database on the Impact slide. (If you must share one database, \texttt{npm run purge-demo -- --yes} removes the \texttt{@demo.test} accounts and the cases they touched.)
+\begin{enumerate}[itemsep=0.1em]
+\item \textbf{Report} (phone): open the site, pick the animal type, use \emph{my current location}, add a photo and description, tick or skip contact consent, send. Show the tracking code and the first-aid advice.
+\item \textbf{Verify} (admin): register a new rescuer, then approve the licence on the Admin page. Explain that no one is dispatched before verification.
+\item \textbf{Alert} (responder, second browser): the case appears with distance and severity. Click \emph{Accept}.
+\item \textbf{Track} (reporter): the tracking page updates to \emph{responder on the way} without a reload.
+\item \textbf{Close}: mark the animal secured, then close with an outcome. Show the responder's \emph{animals rescued} count go up.
+\item \textbf{Oversight}: Admin live map and statistics; Survey results page; public Impact page.
+\end{enumerate}
+\textbf{If something fails:} say what failed and continue from screenshots you saved earlier. Do not improvise numbers.
+
+\section*{6. Viva practice: questions and honest answers}
+Answers below match what the software actually does. Add your own field facts where marked.
+
+\subsection*{Theme, problem and community}
+\qa{Why did you choose wildlife rescue?}{\todo{your own reason from what you saw in the field}. It is an environment problem with a clear coordination gap that software can reduce.}
+\qa{How do you know the problem exists here?}{\todo{your survey figures with n, quotes, and what you observed}. Never quote a statistic you cannot source.}
+\qa{What exactly does your project do and not do?}{It connects a reporter to the nearest verified responder who handles that species and records the outcome. It does not perform the rescue, transport or treatment, and it does not yet send SMS.}
+
+\subsection*{Field survey}
+\qa{Who did you survey, how many, how, and when?}{\todo{groups, counts, tools, dates, visits}. Questionnaire for residents; interviews with vets and rescuers; the same questions on paper and in the app.}
+\qa{Is your sample big enough?}{Say honestly what it is. It describes this community in the pilot period and is not a statistical proof for the whole state; it was enough to find the main barriers and shape the design.}
+\qa{How did you protect respondents?}{Voluntary, consent asked first, anonymous: no names or phone numbers stored; results are reported as totals.}
+\qa{What did the data change in your design?}{\todo{a real example, such as adding a phone-call option if many residents lack smartphones}.}
+
+\subsection*{Feasibility and sustainability}
+\qa{What will it cost to run?}{Software is open source. Running cost is hosting \todo{Rs/month}, optional photo analysis \todo{Rs/report}, and SMS in future \todo{Rs/message}.}
+\qa{Who runs it after you finish?}{\todo{named partner}. They verify new responders and pay hosting; the code is documented for a new team.}
+\qa{What are the main constraints?}{Needs internet and a smartphone; licences are verified by hand; alerts reach responders on their dashboard (refreshed every 15 seconds) rather than by SMS; photos are stored on the server's disk.}
+
+\subsection*{Design and technology}
+\qa{How is the nearest responder found?}{Responders and incidents store GeoJSON points with a MongoDB \texttt{2dsphere} index. The server queries verified, available responders for that species, ordered by distance, and keeps those whose own service radius covers the incident.}
+\qa{What if nobody accepts?}{After five minutes, or when everyone declines, the next batch of three is alerted and the radius doubles: 15, 30, 60, then 100 km. If nobody is in range, the case is flagged for an admin who can re-dispatch.}
+\qa{What if two responders accept at the same time?}{Acceptance is one atomic database update that succeeds only while the case has no assignee, so exactly one wins and the other is told the case was taken.}
+\qa{How does triage work, and can it be wrong?}{Keyword rules always run. If a vision service is configured, its result is combined, and the more urgent of the two is kept so a miss cannot downgrade a critical case. It is guidance only; the responder decides. Without a key it uses rules only.}
+\qa{How is the system secured?}{Passwords are hashed with bcrypt; JSON Web Tokens carry the role and routes check it; requests are rate limited; uploads are limited to small images; the public page shows an approximate location and no contact details.}
+\qa{Why this stack?}{React for a phone-friendly interface, Node and Express for a simple API in the same language, MongoDB for built-in geospatial queries, Leaflet and OpenStreetMap for free maps.}
+\qa{How is a responder's rescue record kept?}{When a case is closed, the responder's counters update once: attended always, rescued if the outcome is rescued and released, treated and recovering, or transferred, and treated for veterinarians.}
+\qa{What are the weaknesses?}{Rate limiting is in memory, so it suits one server; the tracking code is not a password; photos are on local disk; there is no SMS or push; I have tested the logic with unit tests and \todo{describe your end-to-end test result}.}
+
+\subsection*{Ethics and individual contribution}
+\qa{What ethical steps did you take?}{Consent before every survey response, anonymous data, optional contact sharing, licence verification before dispatch, safety advice that discourages handling dangerous animals, and reporting only real work.}
+\qa{What did you personally do?}{\todo{Each member: two specific sentences, with dates from your diary.}}
+\qa{What was the hardest problem?}{\todo{a real one, and how you solved it}.}
+\qa{What would you do next?}{SMS and WhatsApp alerts, a Kannada interface, photo storage in the cloud, push updates, and a longer pilot with more responders.}
+
+\subsection*{If you do not know}
+Say so plainly. For example: ``I did not work on that part; \todo{name} did, but I understand it works like this\ldots'' The circular asks for honest answers over guesses.
+
+\end{document}
