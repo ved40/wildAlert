@@ -46,7 +46,7 @@ export function createApp({ clientDist = DEFAULT_CLIENT_DIST, logRequests = proc
             "'self'",
             'data:',
             'blob:',
-            'https://*.basemaps.cartocdn.com',
+            'https://server.arcgisonline.com',
             'https://*.tile.openstreetmap.org',
           ],
           'style-src': ["'self'", "'unsafe-inline'", 'https://fonts.googleapis.com'],
