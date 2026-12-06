@@ -186,9 +186,3 @@ Full technical documentation is located in [`docs/`](docs/README.md):
 - [Configuration Guide](docs/CONFIGURATION.md) — environment variables, dispatch tuning, FCM push, SMTP, and regional helplines
 - [Deployment Guide](docs/DEPLOYMENT.md) — Docker Compose, single-process Node hosting, HTTPS proxy, backups, and operations
 - [Security & Privacy](docs/SECURITY.md) — EXIF/GPS metadata removal, consent-gated PII, RBAC, and hardening
-
----
-
-## License
-
-Specify your repository license here (for example, MIT or Apache-2.0) before publishing if you intend to distribute under open-source terms.
