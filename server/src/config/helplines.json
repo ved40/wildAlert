@@ -1,0 +1,29 @@
+[
+  {
+    "region": "National (India)",
+    "name": "National Emergency Response (ERSS)",
+    "number": "112",
+    "note": "Human safety, highway hazards, and police/emergency routing",
+    "verifiedSource": "Ministry of Home Affairs ERSS",
+    "verified": true,
+    "bounds": null
+  },
+  {
+    "region": "Karnataka",
+    "name": "Karnataka Forest Department Wildlife Helpline",
+    "number": "1926",
+    "note": "Verify against aranya.gov.in before enabling for your district",
+    "verifiedSource": "Verify with Karnataka Forest Dept",
+    "verified": false,
+    "bounds": { "minLat": 11.5, "maxLat": 18.6, "minLng": 74.0, "maxLng": 78.6 }
+  },
+  {
+    "region": "Karnataka",
+    "name": "Pashu Sanjeevini Veterinary Helpline",
+    "number": "1962",
+    "note": "Verify local availability with Dept. of Animal Husbandry before enabling",
+    "verifiedSource": "Verify with State Animal Husbandry Dept",
+    "verified": false,
+    "bounds": { "minLat": 11.5, "maxLat": 18.6, "minLng": 74.0, "maxLng": 78.6 }
+  }
+]

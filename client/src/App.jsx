@@ -16,7 +16,9 @@ import { Forbidden, NotFound } from './components/ErrorPage.jsx';
 
 function roleHome(user) {
   if (!user) return '/';
-  return user.role === 'admin' ? '/admin' : '/dashboard';
+  if (user.role === 'admin') return '/admin';
+  if (user.role === 'rescuer' || user.role === 'vet') return '/dashboard';
+  return '/';
 }
 
 function Protected({ roles, children }) {
@@ -31,7 +33,7 @@ function Protected({ roles, children }) {
 function HomeRoute() {
   const { user, loading } = useAuth();
   if (loading) return <p className="text-center text-stone-500">Loading…</p>;
-  if (user) return <Navigate to={roleHome(user)} replace />;
+  if (user && user.role !== 'reporter') return <Navigate to={roleHome(user)} replace />;
   return <Report />;
 }
 

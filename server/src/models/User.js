@@ -44,6 +44,15 @@ const userSchema = new Schema(
     // Registered Firebase Cloud Messaging tokens for push notifications (phone + laptop).
     fcmTokens: { type: [fcmTokenSchema], default: [] },
 
+    // Optional active hours in IST (UTC+05:30). Supports midnight-crossing windows (e.g. 22:00-06:00).
+    schedule: {
+      enabled: { type: Boolean, default: false },
+      startHour: { type: Number, default: 7, min: 0, max: 23 },
+      endHour: { type: Number, default: 21, min: 0, max: 23 },
+      allowCriticalOverride: { type: Boolean, default: true },
+    },
+    lastActiveAt: Date,
+
     stats: {
       attended: { type: Number, default: 0 },
       rescued: { type: Number, default: 0 },

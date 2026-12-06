@@ -86,6 +86,7 @@ export const config = {
     batchSize: num(process.env.DISPATCH_BATCH_SIZE, 3),
     escalateAfterMinutes: num(process.env.DISPATCH_ESCALATE_AFTER_MIN, 5),
     maxRounds: num(process.env.DISPATCH_MAX_ROUNDS, 6),
+    staleActiveHours: num(process.env.DISPATCH_STALE_ACTIVE_HOURS, 72),
     tickMs: 30_000,
   },
   triage: {

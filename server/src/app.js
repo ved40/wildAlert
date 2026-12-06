@@ -53,9 +53,7 @@ export function createApp({ clientDist = DEFAULT_CLIENT_DIST, logRequests = proc
           'font-src': ["'self'", 'https://fonts.gstatic.com'],
           'connect-src': [
             "'self'",
-            'https://fcmregistrations.googleapis.com',
-            'https://firebaseinstallations.googleapis.com',
-            'https://firebase.googleapis.com',
+            'https://*.googleapis.com',
           ],
           'worker-src': ["'self'"],
           'manifest-src': ["'self'"],

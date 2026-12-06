@@ -29,6 +29,20 @@ export async function requireAuth(req, _res, next) {
   }
 }
 
+export async function optionalAuth(req, _res, next) {
+  try {
+    const header = req.headers.authorization || '';
+    const token = header.startsWith('Bearer ') ? header.slice(7).trim() : null;
+    if (!token) return next();
+
+    const payload = jwt.verify(token, config.jwtSecret);
+    req.user = (await User.findById(payload.sub)) || null;
+  } catch {
+    req.user = null;
+  }
+  next();
+}
+
 export const requireRole =
   (...roles) =>
   (req, _res, next) => {

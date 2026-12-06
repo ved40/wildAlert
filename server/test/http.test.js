@@ -114,6 +114,11 @@ test('registration cannot create an admin', async () => {
   assert.ok((await json(res)).details.some((d) => d.field === 'role'));
 });
 
+test('reporter registration does not require license, phone or species', async () => {
+  const res = await post('/api/auth/register', { name: 'Asha', email: 'asha@example.com', password: 'Passw0rd!x', role: 'reporter' });
+  assert.notEqual(res.status, 400);
+});
+
 test('protected routes: no token is 401, a bad token is 401 INVALID_TOKEN', async () => {
   for (const url of ['/api/admin/stats', '/api/incidents/mine', '/api/field-log', '/api/survey/responses', '/api/auth/me']) {
     const res = await fetch(base + url);
@@ -121,17 +126,35 @@ test('protected routes: no token is 401, a bad token is 401 INVALID_TOKEN', asyn
     assert.equal((await json(res)).code, 'UNAUTHORIZED');
   }
   for (const [method, url] of [
+    ['GET', '/api/auth/impact'],
+    ['GET', '/api/incidents/my-certificate'],
+    ['GET', '/api/admin/helplines'],
+    ['PUT', '/api/admin/helplines'],
     ['POST', '/api/auth/me/fcm-token'],
     ['DELETE', '/api/auth/me/fcm-token'],
     ['POST', '/api/auth/me/test-push'],
+    ['POST', '/api/incidents/6b152862795d879b49176056/handover'],
   ]) {
-    const res = await fetch(base + url, { method, headers: { 'content-type': 'application/json' }, body: '{}' });
+    const res = await fetch(base + url, {
+      method,
+      headers: method === 'GET' ? {} : { 'content-type': 'application/json' },
+      body: method === 'GET' ? undefined : '{}',
+    });
     assert.equal(res.status, 401, `${method} ${url}`);
     assert.equal((await json(res)).code, 'UNAUTHORIZED');
   }
   const bad = await fetch(`${base}/api/admin/stats`, { headers: { authorization: 'Bearer not.a.jwt' } });
   assert.equal(bad.status, 401);
   assert.equal((await json(bad)).code, 'INVALID_TOKEN');
+});
+
+test('public helplines endpoint serves only verified config entries', async () => {
+  const res = await fetch(`${base}/api/public/helplines?lat=13.34&lng=77.10`);
+  assert.equal(res.status, 200);
+  const body = await json(res);
+  assert.ok(Array.isArray(body.helplines));
+  assert.ok(body.helplines.some((h) => h.number === '112'));
+  assert.ok(!body.helplines.some((h) => h.number === '1926'), 'unverified helplines must stay hidden until verified');
 });
 
 test('public push-config returns unconfigured cleanly when Firebase is not set', async () => {

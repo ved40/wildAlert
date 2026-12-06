@@ -10,7 +10,7 @@ export function getSavedFcmToken() {
   }
 }
 
-function saveFcmToken(token) {
+export function saveFcmToken(token) {
   try {
     if (token) localStorage.setItem(TOKEN_STORAGE_KEY, token);
     else localStorage.removeItem(TOKEN_STORAGE_KEY);
@@ -47,6 +47,19 @@ export function registerServiceWorker() {
   return swPromise;
 }
 
+async function getActiveRegistration() {
+  if (typeof window === 'undefined' || !('serviceWorker' in navigator)) return null;
+  await registerServiceWorker();
+  try {
+    return await Promise.race([
+      navigator.serviceWorker.ready,
+      new Promise((resolve) => setTimeout(() => resolve(null), 6000)),
+    ]);
+  } catch {
+    return null;
+  }
+}
+
 async function getFirebaseMessaging() {
   const [{ getApps, initializeApp }, { getMessaging, getToken, isSupported, onMessage }] = await Promise.all([
     import('firebase/app'),
@@ -79,8 +92,8 @@ export async function enablePushAlerts() {
     };
   }
 
-  const reg = (await registerServiceWorker()) || (await navigator.serviceWorker.ready);
-  if (!reg) return { ok: false, reason: 'Service worker failed to register.' };
+  const reg = await getActiveRegistration();
+  if (!reg) return { ok: false, reason: 'Service worker did not activate. Reload the page and try again.' };
 
   const token = await setup.getToken(setup.messaging, {
     vapidKey: setup.vapidKey,
@@ -98,6 +111,28 @@ export async function disablePushAlerts() {
   const res = await api.removeFcmToken(token ? { token } : {});
   saveFcmToken('');
   return res;
+}
+
+export async function showForegroundNotification({ title, body, url = '/dashboard', severity = 'moderate', tag = 'wildalert-fg' }) {
+  if (typeof window === 'undefined' || !('Notification' in window) || Notification.permission !== 'granted') return;
+  try {
+    const reg = await getActiveRegistration();
+    if (reg?.showNotification) {
+      await reg.showNotification(title, {
+        body,
+        icon: '/icons/icon-192.png',
+        badge: '/icons/icon-192.png',
+        tag,
+        renotify: true,
+        requireInteraction: severity === 'critical',
+        data: { url },
+      });
+      return;
+    }
+    new Notification(title, { body, icon: '/icons/icon-192.png', tag });
+  } catch {
+    /* foreground OS popup optional; in-app banner still shows */
+  }
 }
 
 export async function listenForegroundPush(onAlert) {

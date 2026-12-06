@@ -45,3 +45,22 @@
 .leaflet-container {
   font-family: inherit;
 }
+
+@media print {
+  body {
+    background: #ffffff !important;
+  }
+  header,
+  footer,
+  .no-print {
+    display: none !important;
+  }
+  .print-only-sheet {
+    position: static !important;
+    inset: auto !important;
+    background: #ffffff !important;
+    padding: 0 !important;
+    box-shadow: none !important;
+    border: none !important;
+  }
+}

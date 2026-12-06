@@ -1,140 +1,194 @@
-# WildAlert — injured wildlife rescue platform
+# WildAlert
 
-When someone finds an injured bird or animal they rarely know who to call. WildAlert lets
-anyone report an animal in under a minute, triages how urgent it is, and alerts the **nearest
-verified rescuers and vets who handle that species**. Responders keep a record of every animal
-they rescue.
+**WildAlert** is an open-source wildlife rescue dispatch, triage, and field coordination platform built with React, Node.js, Express, and MongoDB. It connects people who encounter injured or distressed wild animals with nearby verified rescuers and wildlife veterinarians in real time.
 
-## How it works
+---
 
+## Features
+
+- **Frictionless Emergency Reporting (`/`)**
+  - Submit reports in seconds with or without creating an account.
+  - Capture a live camera photo or upload an image (`JPG`, `PNG`, `WebP`) with interactive pin-drop mapping (**Leaflet + Esri World Street Map**, no map API key required) and one-tap GPS coordinates.
+  - Optional reporter contact sharing — phone number and name stay hidden until explicitly consented and only become visible to the assigned responder who accepts the case.
+- **Hybrid AI + Rule-Based Triage**
+  - Optional vision triage powered by **Google Gemini** (preferred) or **Anthropic Claude** detects species category, visible condition, danger flags, responder equipment needs, and first-aid guidance.
+  - Always cross-checked against a deterministic **rule-based triage engine** that never allows an AI response to downgrade critical urgency keywords or danger warnings, and works standalone with zero API keys configured.
+- **Automated Geospatial Dispatch & Escalation**
+  - Uses MongoDB `2dsphere` geospatial queries to alert the nearest verified, available responders whose configured `serviceRadiusKm` and species capabilities cover the incident.
+  - Background escalation loop (`30s` tick) widens the search radius exponentially (`15 km → 30 km → 60 km → 100 km`) across configurable rounds until accepted or flagged for admin intervention.
+  - Supports **IST (`UTC+05:30`) availability schedules** (including overnight windows such as `22:00–06:00`), automatic **critical-case emergency override**, and **inactivity cutoff filtering** (default `72h`) so stale devices do not stall dispatch.
+- **Veterinarian Handover Workflow**
+  - Assigned field rescuers can request a medical handover (`POST /api/incidents/:id/handover`) with clinical notes while keeping the case closed to general dispatch.
+  - Nearby verified veterinarians receive handover alerts and assume care directly into `in_treatment` with full timeline audit history.
+- **Offline-Capable PWA & Duplicate-Safe Queue**
+  - Installable Progressive Web App with cached app shell via `sw.js`.
+  - When offline, reports compress photos client-side into **IndexedDB** alongside captured coordinates and replay automatically on reconnect using a client-generated UUID (`clientReportId`) for server-side idempotency.
+- **Real-Time Alerts (FCM Push + SMTP Email)**
+  - Supports Web Push notifications via **Firebase Cloud Messaging (FCM v1)** across mobile and desktop devices, plus **SMTP email alerts** via Nodemailer and `15s` dashboard polling fallback.
+- **Case Tracking, Impact & Rescue Certificates**
+  - Public tracking page (`/track/:code`) shows live timeline status, triage first-aid guidance, anonymous case photo, and post-closure feedback ratings.
+  - Personal impact views (`/impact`) for registered reporters, responders, and admins.
+  - Printable PDF **Rescue Record & Certificate** modal for responders listing only their own closed cases with zero reporter PII.
+- **Admin Operations Console (`/admin`)**
+  - Verify responder licenses, view live incident and responder locations on an interactive map, filter and manually re-dispatch stalled cases, and manage verified regional wildlife helplines (`helplines.json` / database override).
+- **Multilingual Interface**
+  - Built-in language switcher supporting **English (`en`)**, **Kannada (`kn`)**, and **Hindi (`hi`)**.
+
+---
+
+## Tech Stack
+
+| Layer | Technologies |
+| --- | --- |
+| **Frontend** | React 18, Vite 5, Tailwind CSS 3, React Router 6, Leaflet / React-Leaflet, Firebase Web SDK (FCM) |
+| **Backend** | Node.js 22 (ESM), Express 4, Mongoose 8, JWT (`jsonwebtoken`), `bcryptjs`, Multer, Nodemailer, Helmet |
+| **Database** | MongoDB 7 (`2dsphere` geospatial indexing, aggregation pipelines) |
+| **AI Triage (Optional)** | Google Gemini Vision API / Anthropic Messages API + deterministic rule fallback |
+| **Deployment** | Multi-stage Docker (`node:22-alpine`), Docker Compose, single-origin Express static serving |
+
+---
+
+## Repository Structure
+
+```text
+wildalert-final/
+├── client/                  # React + Vite + Tailwind PWA frontend
+│   ├── public/              # Web manifest, icons, service worker (sw.js)
+│   └── src/
+│       ├── components/      # MapView, CameraCapture, RescueReportModal, Badges, Layout
+│       ├── pages/           # Report, Track, Dashboard, Admin, Impact, Login, Register, Privacy
+│       └── utils/           # IndexedDB offlineQueue.js, PWA push registration
+├── server/                  # Node.js + Express + MongoDB API server
+│   ├── src/
+│   │   ├── config/          # Default regional helplines (helplines.json)
+│   │   ├── middleware/      # JWT auth, rate limiter, Multer image upload + magic-byte validation
+│   │   ├── models/          # User, Incident, HelplineConfig, constants
+│   │   ├── routes/          # auth, incidents, admin, public, survey, fieldlog
+│   │   ├── services/        # dispatch, triage, notify (FCM + SMTP), impact, helplines
+│   │   └── utils/           # geo (Haversine), stripMetadata (EXIF/XMP/IPTC), validate, errors
+│   └── test/                # Node native test runner unit, HTTP, and DB integration tests
+├── docs/                    # Architecture, API, Configuration, Deployment, and Security docs
+├── scripts/                 # Backup script (scripts/backup.sh)
+├── Dockerfile               # Production build (client build + Express API)
+├── docker-compose.yml       # App + MongoDB 7 with named persistent volumes
+├── DEPLOYMENT.md            # Concise production deployment & go-live checklist
+└── .env.example             # Environment template for Docker / production
 ```
-Public reporter ──► POST /api/incidents (species, photo, location)
-                         │
-                         ├─► Triage      vision AI (optional) + rule-based safety net
-                         │               → severity, first-aid advice for the bystander
-                         │
-                         └─► Dispatch    geo query (MongoDB 2dsphere) for verified, available
-                                         responders who handle the species and whose own
-                                         service radius covers the spot; nearest 3 are alerted
-                                              │
-                         no one accepts in 5 min / everyone declines
-                                              ▼
-                                         next batch, radius doubles (15 → 30 → 60 → 100 km)
-                                              │
-                         nobody in range ─────► flagged for admin, who can re-dispatch
-```
 
-* **First responder to accept wins** — the claim is an atomic Mongo update, so two people can
-  never take the same case.
-* **Rescue record** — when a case is closed the responder's counters (`attended`, `rescued`,
-  `treated` for vets) are updated; shown on their dashboard and in the admin overview.
-* **Privacy** — the reporter's phone number is shown only to the responder who accepted. The
-  public tracking page shows an approximate (~1 km) location only.
-* **Safety** — when AI triage is on, the result is merged with the keyword rules and the *more
-  urgent* of the two wins, so a model miss can never downgrade an obviously critical report.
-  Advice never tells bystanders to handle snakes or large/rabies-risk animals.
+---
 
-## Roles
+## Quick Start
 
-| Role | Can do |
-|------|--------|
-| Public (no login) | Report an animal, track a report by code |
-| Rescuer / Vet | Register with license no. and species, set location + availability, accept/decline alerts, update case status, close with outcome |
-| Admin | Verify licenses, see live map + stats, re-dispatch stuck cases |
+### Option 1: Docker Compose (Recommended)
 
-Responders are **not dispatched until an admin verifies their license**.
-
-## Phase II evaluation additions
-
-| Need (from the circular) | What was added |
-|---|---|
-| Field survey (25 marks) | `/survey` form for residents, vets and rescuers (consent first, anonymous, same questions as the printable paper form); admin **Survey results** page with charts, quotes and **CSV export** |
-| Ethics, consent, privacy (slide 14) | Reporter contact is stored only if they tick consent; `/privacy` page; survey stores no names or phones |
-| Outcomes and impact (slide 13) | Public **/impact** page: reports, rescued, rescue rate, minutes to responder, monthly trend (aggregate only) |
-| Honest evidence | `npm run purge-demo` removes seeded demo accounts and their cases so real numbers are not mixed with demo data |
-
-The survey wording lives in one file, `server/src/survey/questions.js`. Edit it to match the questionnaire your team really uses; the form, validation, charts and CSV follow automatically. If you change it, regenerate the paper form from it (see `docs/forms`).
-
-**Keep real and demo data apart.** Use a separate database name in `MONGO_URI` for rehearsals and the live demo (with `npm run seed`), and your real database for pilot data. Never present seeded numbers as field results.
-
-## Documents (`docs/`)
-
-* `report/main.tex` — the project report for your Guide (compile with `latexmk -pdf main.tex`). Anything in terracotta `[brackets]` must be filled from real field work.
-* `forms/survey_form.pdf` — printable survey form, one page per respondent group, with a read-aloud consent script.
-* `forms/project_diary.pdf` — project diary template for the 20 marks awarded by your Guide.
-* `prep/prep_pack.pdf` — mark-by-mark checklist, timeline to 25 Nov, demo script and viva questions with answers that match this code.
-
-## Stack
-
-React 18 + Vite + Tailwind + Leaflet (OpenStreetMap) · Node.js + Express · MongoDB + Mongoose ·
-JWT auth.
-
-## Run it
-
-You need Node 18+ and a MongoDB instance (local, or a free MongoDB Atlas cluster).
+**Prerequisites:** Docker and Docker Compose.
 
 ```bash
-# 1. API
+# 1. Create environment file and set JWT_SECRET (at least 32 characters)
+cp .env.example .env
+# Generate a strong secret:
+openssl rand -hex 32
+
+# 2. Build and start MongoDB + WildAlert on port 5000
+docker compose up -d --build
+
+# 3. Create your initial admin account
+docker compose exec app node src/create-admin.js
+```
+
+Open `http://localhost:5000` (for GPS geolocation on mobile devices in production, serve over HTTPS via a reverse proxy and set `TRUST_PROXY=1`).
+
+---
+
+### Option 2: Local Development
+
+**Prerequisites:** Node.js `>= 22`, npm, and a running MongoDB instance (`mongodb://127.0.0.1:27017`).
+
+1. **Configure and start the backend (`server/`):**
+
+   ```bash
+   cd server
+   cp .env.example .env
+   npm install
+   ```
+
+   Edit `server/.env` if needed (ensure `NODE_ENV=development` for local seeding, and set `MONGO_URI` and `JWT_SECRET`). Then seed sample responders or create an admin:
+
+   ```bash
+   # Optional: populate local demo responders and sample incidents (@demo.test accounts)
+   npm run seed
+
+   # Or create a custom admin account interactively
+   npm run create-admin
+
+   # Start API in watch mode (default: http://localhost:5000)
+   npm run dev
+   ```
+
+2. **Start the frontend dev server (`client/`):**
+
+   ```bash
+   cd client
+   npm install
+   npm run dev
+   ```
+
+   Vite runs on `http://localhost:5173` and proxies `/api` and `/uploads` requests to `http://localhost:5000`.
+
+---
+
+## Testing & Verification
+
+Run the backend test suite from `server/`:
+
+```bash
 cd server
-cp .env.example .env          # set MONGO_URI and a long random JWT_SECRET
-npm install
-npm run seed                  # demo admin + responders around Tumakuru & Bengaluru
-npm run dev                   # http://localhost:5000
 
-# 2. Web app (second terminal)
+# Unit + HTTP route tests (runs with NODE_ENV=test)
+npm test
+
+# MongoDB integration tests (requires a running MongoDB instance; uses a dedicated test DB)
+npm run test:db
+```
+
+Build the frontend production bundle from `client/`:
+
+```bash
 cd client
-npm install
-npm run dev                   # http://localhost:5173
+npm run build
 ```
 
-Demo logins created by the seed script:
+---
 
-* Admin — `admin@demo.test` / `Admin@123`
-* Responders — e.g. `meera@demo.test`, `ananya.vet@demo.test`, `farhan@demo.test` / `Rescue@123`
+## Key Environment Variables
 
-**Try the full flow:** open the site → report a "bird" near Tumakuru (13.34, 77.10) → sign in as
-`meera@demo.test` in another browser → the alert appears on her dashboard → accept → update
-status → close with an outcome → watch the tracking page update and her "rescued" count go up.
+| Variable | Default / Purpose |
+| --- | --- |
+| `PORT` | Server port (`5000`) |
+| `MONGO_URI` | MongoDB connection URI (`mongodb://127.0.0.1:27017/wildlife_rescue`) |
+| `JWT_SECRET` | Signing secret for JWT auth tokens (required `>= 32` chars in `production`) |
+| `APP_URL` / `CLIENT_ORIGIN` | Public base URL for alert links and CORS origin |
+| `TRUST_PROXY` | Reverse proxy hops (`1` behind Caddy/nginx/Railway, `0` if direct) |
+| `GEMINI_API_KEY` / `ANTHROPIC_API_KEY` | Optional vision AI keys for photo analysis & triage |
+| `SMTP_HOST`, `SMTP_PORT`, `SMTP_USER`, `SMTP_PASS`, `SMTP_FROM` | Optional SMTP credentials for email alerts |
+| `FIREBASE_*` | Optional Firebase service account + Web App / VAPID keys for FCM push alerts |
 
-Run tests: `cd server && npm test`.
+See [docs/CONFIGURATION.md](docs/CONFIGURATION.md) for the complete reference.
 
-## Going live
+---
 
-See **[DEPLOYMENT.md](DEPLOYMENT.md)**: Docker/compose setup, `npm run create-admin`, responder alerts by
-FCM push notifications / email (`services/notify.js`), photo GPS stripping, backups and a go-live checklist.
-Database tests: `MONGO_URI_TEST=mongodb://127.0.0.1:27017 npm run test:db`.
+## Documentation
 
-## Vision triage & AI species detection (optional)
+Full technical documentation is located in [`docs/`](docs/README.md):
 
-Set `GEMINI_API_KEY` in `server/.env` (default model `GEMINI_MODEL=gemini-3.5-flash-lite`) — or
-`ANTHROPIC_API_KEY` — to enable photo species detection (`POST /api/incidents/analyze-photo`) and
-vision-based triage. Without a key, the app uses the built-in rule-based triage and everything else
-works the same.
+- [Architecture Overview](docs/ARCHITECTURE.md) — system design, data models, triage pipeline, dispatch engine, and offline queue
+- [API Reference](docs/API.md) — REST endpoints, authentication, payloads, and status codes
+- [Configuration Guide](docs/CONFIGURATION.md) — environment variables, dispatch tuning, FCM push, SMTP, and regional helplines
+- [Deployment Guide](docs/DEPLOYMENT.md) — Docker Compose, single-process Node hosting, HTTPS proxy, backups, and operations
+- [Security & Privacy](docs/SECURITY.md) — EXIF/GPS metadata removal, consent-gated PII, RBAC, and hardening
 
-## Project layout
+---
 
-```
-server/src
-  models/       User (responders/admin, GeoJSON location), Incident (case + timeline)
-  services/     triage.js, dispatch.js (geo search + escalation loop), notify.js (SMS/push hook)
-  routes/       auth.js, incidents.js, admin.js
-client/src
-  pages/        Report, Track, Login, Register, Dashboard (responder), Admin
-```
+## License
 
-## Ideas for next steps
-
-* Add delivery confirmation / retries to `services/notify.js` (FCM push notifications and email are supported).
-* Move photos to object storage (S3/Cloudinary) instead of local disk.
-* Replace polling with WebSockets / SSE for live admin map updates.
-* Multilingual UI (Kannada / Hindi) for reporters.
-
-## Error handling, validation and pagination
-
-- **Error format.** Every API error is `{ "error": "<readable message>", "code": "VALIDATION_ERROR", "details": [{ "field", "message" }], "requestId": "…" }`. `details` appears for field problems; `X-Request-Id` is also a response header so a failure can be traced in the server log.
-- **Status codes.** 400 validation / bad JSON / bad id, 401 not signed in or bad/expired token, 403 wrong role, 404 unknown route or record, 409 conflicts (case already taken, duplicate email, feedback already sent), 413 body or photo too large, 429 rate limited (with `Retry-After`), 503 database unreachable, 500 anything else (no internals leaked).
-- **Validation.** `server/src/utils/validate.js` collects every field error in one response (email, phone, password rules and the bcrypt 72-byte limit, licence number, enums, coordinates incl. the (0,0) GPS failure value, dates not in the future). Objects in string fields are rejected (NoSQL-injection guard). Uploads are checked by real file signature, not just the claimed type, and rejected files are deleted from disk. The client repeats the same rules for instant feedback and shows server field errors under the inputs.
-- **Pagination.** Admin cases, admin responders, survey responses, field log and a responder's history use `?page=&limit=` (default 20, max 100) and return `pagination: { page, limit, total, pages, hasPrev, hasNext }`. The live map uses a separate capped `/api/admin/map`.
-- **404 pages.** API: JSON 404. Browser: a styled 404 page in the app, a 403 page for the wrong role, a "no report with that code" page, and an error boundary for crashes.
-- **New features from the circular review.** Reporter feedback (1–5 + comment) on closed cases, shown as an average on the Impact page; an admin-only dated **Field log** (`/admin/field-log`) for visits, surveys, interviews and meetings.
-- **Tests.** `cd server && npm test` (64 tests: validators, error mapping, pagination, upload signatures, and HTTP tests for routing/validation/auth gates that need no database).
+Specify your repository license here (for example, MIT or Apache-2.0) before publishing if you intend to distribute under open-source terms.

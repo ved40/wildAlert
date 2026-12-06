@@ -2,10 +2,11 @@ import { useEffect, useState } from 'react';
 import { useLocation, useNavigate, useParams } from 'react-router-dom';
 import { api } from '../api.js';
 import { outcomeLabel, speciesLabel } from '../constants.js';
+import { useLang } from '../i18n.jsx';
 import { ErrorNote, SeverityBadge, StatusBadge } from '../components/Badges.jsx';
 import ErrorPage from '../components/ErrorPage.jsx';
 import FieldError from '../components/FieldError.jsx';
-import { AlertTriangleIcon, CheckIcon, ShieldCheckIcon, SpeciesIcon } from '../components/Icons.jsx';
+import { AlertTriangleIcon, CheckIcon, PhoneIcon, ShieldCheckIcon, SpeciesIcon } from '../components/Icons.jsx';
 
 const FINISHED = ['closed', 'cancelled'];
 const STAGES = [
@@ -187,11 +188,13 @@ function Feedback({ code, data, onSaved }) {
 }
 
 function Report({ code }) {
+  const { t } = useLang();
   const location = useLocation();
   const [data, setData] = useState(null);
   const [error, setError] = useState('');
   const [notFoundCode, setNotFoundCode] = useState(false);
   const [reloadKey, setReloadKey] = useState(0);
+  const [helplines, setHelplines] = useState([]);
 
   useEffect(() => {
     let timer;
@@ -217,6 +220,17 @@ function Report({ code }) {
       clearTimeout(timer);
     };
   }, [code, reloadKey]);
+
+  useEffect(() => {
+    if (!data?.needsAdmin || data.assignedTo) return;
+    const coords = data.approxLocation;
+    const lat = Array.isArray(coords) ? coords[1] : undefined;
+    const lng = Array.isArray(coords) ? coords[0] : undefined;
+    api
+      .helplines(lat, lng)
+      .then((res) => setHelplines(res.helplines || []))
+      .catch(() => setHelplines([]));
+  }, [data?.needsAdmin, data?.assignedTo, data?.approxLocation]);
 
   if (error && !data) {
     if (notFoundCode) {
@@ -280,9 +294,35 @@ function Report({ code }) {
             {data.assignedTo.role === 'vet' ? 'veterinarian' : 'licensed rescuer'} — has accepted this case.
           </p>
         ) : data.needsAdmin ? (
-          <p className="mt-4 rounded-xl border border-amber-200 bg-amber-50 px-3.5 py-2.5 text-sm text-amber-950">
-            No nearby responder has accepted yet. Coordinators have been alerted to assist dispatch.
-          </p>
+          <div className="mt-4 space-y-3 rounded-xl border border-amber-200 bg-amber-50 p-4 text-sm text-amber-950">
+            <p>
+              No nearby responder has accepted yet. Coordinators have been alerted to assist dispatch.
+            </p>
+            {helplines.length > 0 && (
+              <div className="border-t border-amber-200/80 pt-3">
+                <p className="text-xs font-semibold uppercase tracking-wider text-amber-900">
+                  {t('helpline_title')}
+                </p>
+                <p className="mt-0.5 text-xs text-amber-900/90">{t('helpline_sub')}</p>
+                <div className="mt-2.5 grid gap-2 sm:grid-cols-3">
+                  {helplines.map((h) => (
+                    <a
+                      key={`${h.region}-${h.number}`}
+                      href={`tel:${h.number}`}
+                      className="flex flex-col justify-between rounded-lg border border-amber-200 bg-white px-3 py-2 text-left transition hover:border-amber-400"
+                    >
+                      <span className="text-xs font-semibold text-stone-900">{h.name}</span>
+                      <span className="mt-1 inline-flex items-center gap-1 font-mono text-sm font-bold text-forest-800">
+                        <PhoneIcon className="h-3.5 w-3.5" />
+                        {h.number}
+                      </span>
+                      {h.note && <span className="mt-0.5 text-[11px] text-stone-500">{h.note}</span>}
+                    </a>
+                  ))}
+                </div>
+              </div>
+            )}
+          </div>
         ) : null}
 
         {data.status === 'closed' && data.outcome && (

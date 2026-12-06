@@ -1,6 +1,7 @@
 export const SPECIES = ['bird', 'mammal', 'reptile', 'amphibian', 'marine', 'other'];
 export const RESPONDER_ROLES = ['rescuer', 'vet'];
-export const ROLES = [...RESPONDER_ROLES, 'admin'];
+export const PUBLIC_ROLES = ['reporter', ...RESPONDER_ROLES];
+export const ROLES = [...PUBLIC_ROLES, 'admin'];
 
 export const SEVERITIES = ['critical', 'high', 'moderate', 'low'];
 

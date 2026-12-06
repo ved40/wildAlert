@@ -65,16 +65,18 @@ export const api = {
   removeFcmToken: (body) => request('/auth/me/fcm-token', { method: 'DELETE', body }),
   testPush: () => request('/auth/me/test-push', { method: 'POST' }),
 
-  report: (formData) => request('/incidents', { method: 'POST', body: formData, auth: false }),
+  report: (formData) => request('/incidents', { method: 'POST', body: formData, auth: true }),
   analyzePhoto: (formData) => request('/incidents/analyze-photo', { method: 'POST', body: formData, auth: false }),
   track: (code) => request(`/incidents/track/${encodeURIComponent(code)}`, { auth: false }),
   sendFeedback: (code, body) =>
     request(`/incidents/track/${encodeURIComponent(code)}/feedback`, { method: 'POST', body, auth: false }),
 
   myCases: (params) => request(`/incidents/mine${qs(params)}`),
+  myCertificate: () => request('/incidents/my-certificate'),
   accept: (id) => request(`/incidents/${id}/accept`, { method: 'POST' }),
   decline: (id) => request(`/incidents/${id}/decline`, { method: 'POST' }),
   setStatus: (id, body) => request(`/incidents/${id}/status`, { method: 'POST', body }),
+  requestHandover: (id, body) => request(`/incidents/${id}/handover`, { method: 'POST', body }),
 
   surveyQuestions: () => request('/survey/questions', { auth: false }),
   submitSurvey: (body) => request('/survey', { method: 'POST', body, auth: false }),
@@ -86,6 +88,8 @@ export const api = {
   addFieldLog: (formData) => request('/field-log', { method: 'POST', body: formData }),
   deleteFieldLog: (id) => request(`/field-log/${id}`, { method: 'DELETE' }),
   impact: () => request('/public/impact', { auth: false }),
+  helplines: (lat, lng) => request(`/public/helplines${qs({ lat, lng })}`, { auth: false }),
+  myImpact: () => request('/auth/impact'),
 
   adminStats: () => request('/admin/stats'),
   adminMap: () => request('/admin/map'),
@@ -93,6 +97,8 @@ export const api = {
   adminResponders: (params) => request(`/admin/responders${qs(params)}`),
   adminVerify: (id, verified) => request(`/admin/responders/${id}/verify`, { method: 'PATCH', body: { verified } }),
   adminRedispatch: (id) => request(`/admin/incidents/${id}/redispatch`, { method: 'POST' }),
+  adminHelplines: () => request('/admin/helplines'),
+  adminSaveHelplines: (helplines) => request('/admin/helplines', { method: 'PUT', body: { helplines } }),
 };
 
 /** Download the admin-only survey CSV (needs the auth header, so not a plain link). */

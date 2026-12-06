@@ -9,13 +9,57 @@ const { initialRadiusKm, maxRadiusKm, batchSize, escalateAfterMinutes, maxRounds
 
 export const radiusForRound = (round) => Math.min(initialRadiusKm * 2 ** round, maxRadiusKm);
 
+const IST_OFFSET_MIN = 330; // Asia/Kolkata (UTC+05:30)
+
 /**
- * Nearest verified + available responders who handle this species, haven't
- * been notified yet, and whose own service radius covers the incident.
+ * True if the responder has no active-hours restriction, if `severity === 'critical'`
+ * with emergency override enabled, or if the current IST hour falls inside their window
+ * (supports windows crossing midnight such as 22:00–06:00).
  */
-export async function findCandidates(incident, radiusKm, alreadyNotified = []) {
+export function isWithinSchedule(user, now = new Date(), severity = 'moderate') {
+  const s = user?.schedule;
+  if (!s?.enabled) return true;
+  if (severity === 'critical' && s.allowCriticalOverride !== false) return true;
+
+  const start = Number(s.startHour);
+  const end = Number(s.endHour);
+  if (!Number.isFinite(start) || !Number.isFinite(end) || start === end) return true;
+
+  const hour = new Date(now.getTime() + IST_OFFSET_MIN * 60_000).getUTCHours();
+  if (start < end) return hour >= start && hour < end;
+  return hour >= start || hour < end; // overnight window (e.g. 22:00 -> 06:00)
+}
+
+/**
+ * "Last active" means the responder's most recent dashboard/API activity
+ * (`lastActiveAt`, or initial `locationUpdatedAt` / `updatedAt`). Responders
+ * inactive past `maxInactiveHours` (default 72 h) are skipped so stale devices
+ * do not stall dispatch.
+ */
+export function isRecentlyActive(
+  user,
+  now = new Date(),
+  maxInactiveHours = config.dispatch.staleActiveHours
+) {
+  if (!maxInactiveHours || maxInactiveHours <= 0) return true;
+  const ref = user?.lastActiveAt || user?.locationUpdatedAt || user?.updatedAt;
+  if (!ref) return true;
+  const ageMs = now.getTime() - new Date(ref).getTime();
+  return ageMs <= maxInactiveHours * 3_600_000;
+}
+
+/**
+ * Nearest verified + available responders who handle this species, are within
+ * their active schedule, haven't been notified yet, and whose radius covers the spot.
+ */
+export async function findCandidates(
+  incident,
+  radiusKm,
+  alreadyNotified = [],
+  { roles = ['rescuer', 'vet'], now = new Date() } = {}
+) {
   const query = {
-    role: { $in: ['rescuer', 'vet'] },
+    role: { $in: roles },
     verified: true,
     available: true,
     _id: { $nin: alreadyNotified },
@@ -32,6 +76,11 @@ export async function findCandidates(incident, radiusKm, alreadyNotified = []) {
   const found = await User.find(query).limit(50);
 
   return found
+    .filter(
+      (user) =>
+        isWithinSchedule(user, now, incident.triage?.severity) &&
+        isRecentlyActive(user, now)
+    )
     .map((user) => ({
       user,
       distanceKm: haversineKm(incident.location.coordinates, user.location.coordinates),
@@ -90,6 +139,45 @@ export async function dispatchRound(incidentId) {
   }
 
   await Incident.updateOne({ _id: incident._id }, update);
+  await Promise.allSettled(candidates.map((c) => notifyResponder(c.user, incident, c.distanceKm)));
+  return candidates.length;
+}
+
+/** Alert nearby verified vets when a field rescuer requests a medical handover. */
+export async function dispatchVetHandover(incidentId, excludingUserId) {
+  const incident = await Incident.findById(incidentId);
+  if (!incident || !incident.handover?.requested) return 0;
+
+  const already = [
+    ...incident.dispatches.map((d) => d.responder),
+    ...(excludingUserId ? [excludingUserId] : []),
+  ];
+  const candidates = await findCandidates(incident, maxRadiusKm, already, { roles: ['vet'] });
+  if (!candidates.length) return 0;
+
+  const now = new Date();
+  await Incident.updateOne(
+    { _id: incident._id },
+    {
+      $push: {
+        dispatches: {
+          $each: candidates.map((c) => ({
+            responder: c.user._id,
+            round: incident.dispatchRound,
+            distanceKm: Math.round(c.distanceKm * 10) / 10,
+            notifiedAt: now,
+          })),
+        },
+        timeline: {
+          $each: [{
+            at: now,
+            status: incident.status,
+            note: `Vet handover requested — alerted ${candidates.length} nearby vet${candidates.length > 1 ? 's' : ''}`,
+          }],
+        },
+      },
+    }
+  );
   await Promise.allSettled(candidates.map((c) => notifyResponder(c.user, incident, c.distanceKm)));
   return candidates.length;
 }

@@ -33,11 +33,14 @@ const incidentSchema = new Schema(
       unique: true,
       default: () => crypto.randomBytes(5).toString('hex').toUpperCase(),
     },
+    // Optional client-generated UUID/token to prevent duplicate offline retries.
+    clientReportId: { type: String, trim: true, maxlength: 80 },
     reporter: {
       name: { type: String, trim: true, maxlength: 120 },
       phone: { type: String, trim: true, maxlength: 30 },
       consentToShare: { type: Boolean, default: false },
     },
+    reporterUser: { type: Schema.Types.ObjectId, ref: 'User', default: null },
     species: { type: String, enum: SPECIES, required: true },
     description: { type: String, trim: true, maxlength: 2000, default: '' },
     photoUrl: String,
@@ -80,6 +83,14 @@ const incidentSchema = new Schema(
     acceptedAt: Date,
     closedAt: Date,
 
+    handover: {
+      requested: { type: Boolean, default: false },
+      requestedBy: { type: Schema.Types.ObjectId, ref: 'User', default: null },
+      requestedByName: { type: String, trim: true, maxlength: 120 },
+      requestedAt: Date,
+      note: { type: String, trim: true, maxlength: 500 },
+    },
+
     timeline: { type: [timelineSchema], default: [] },
   },
   { timestamps: true }
@@ -89,5 +100,7 @@ incidentSchema.index({ location: '2dsphere' });
 incidentSchema.index({ status: 1, lastDispatchAt: 1 });
 incidentSchema.index({ 'dispatches.responder': 1 });
 incidentSchema.index({ assignedTo: 1, status: 1 });
+incidentSchema.index({ reporterUser: 1, createdAt: -1 });
+incidentSchema.index({ clientReportId: 1 }, { unique: true, sparse: true });
 
 export const Incident = mongoose.model('Incident', incidentSchema);

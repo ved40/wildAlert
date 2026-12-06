@@ -183,6 +183,34 @@ export const DownloadIcon = ({ className }) => (
   </Svg>
 );
 
+export const PrinterIcon = ({ className }) => (
+  <Svg className={className}>
+    <polyline points="6 9 6 2 18 2 18 9" />
+    <path d="M6 18H4a2 2 0 0 1-2-2v-5a2 2 0 0 1 2-2h16a2 2 0 0 1 2 2v5a2 2 0 0 1-2 2h-2" />
+    <rect x="6" y="14" width="12" height="8" />
+  </Svg>
+);
+
+export const GlobeIcon = ({ className }) => (
+  <Svg className={className}>
+    <circle cx="12" cy="12" r="10" />
+    <line x1="2" y1="12" x2="22" y2="12" />
+    <path d="M12 2a15.3 15.3 0 0 1 4 10 15.3 15.3 0 0 1-4 10 15.3 15.3 0 0 1-4-10 15.3 15.3 0 0 1 4-10z" />
+  </Svg>
+);
+
+export const WifiOffIcon = ({ className }) => (
+  <Svg className={className}>
+    <line x1="2" y1="2" x2="22" y2="22" />
+    <path d="M8.5 16.5a5 5 0 0 1 7 0" />
+    <path d="M2 8.82a15 15 0 0 1 4.17-2.65" />
+    <path d="M10.66 5c4.01-.36 8.14.9 11.34 3.76" />
+    <path d="M16.85 11.25a10 10 0 0 1 2.22 1.68" />
+    <path d="M5 12.859a10 10 0 0 1 5.17-2.69" />
+    <line x1="12" y1="20" x2="12.01" y2="20" />
+  </Svg>
+);
+
 /** Clean vector species icons replacing OS emojis */
 export function SpeciesIcon({ species, className = 'h-4 w-4' }) {
   switch (species) {

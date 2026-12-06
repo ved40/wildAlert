@@ -1,12 +1,14 @@
 import { Router } from 'express';
 import { Incident } from '../models/Incident.js';
 import { User } from '../models/User.js';
+import { HelplineConfig } from '../models/HelplineConfig.js';
 import { OPEN_STATUSES, RESPONDER_ROLES, SEVERITIES, SPECIES, STATUSES } from '../models/constants.js';
 import { requireAuth, requireRole } from '../middleware/auth.js';
-import { asyncHandler, conflict, notFound } from '../utils/errors.js';
+import { asyncHandler, conflict, notFound, validationError } from '../utils/errors.js';
 import { paginate, parsePagination } from '../utils/pagination.js';
 import { Validator, escapeRegex, requireObjectId } from '../utils/validate.js';
 import { dispatchRound } from '../services/dispatch.js';
+import { getAllHelplines } from '../services/helplines.js';
 
 const router = Router();
 router.use(requireAuth, requireRole('admin'));
@@ -157,6 +159,54 @@ router.patch(
     );
     if (!user) throw notFound('Responder not found');
     res.json({ responder: user.toSafeJSON() });
+  })
+);
+
+router.get(
+  '/helplines',
+  asyncHandler(async (_req, res) => {
+    const helplines = await getAllHelplines();
+    res.json({ helplines });
+  })
+);
+
+router.put(
+  '/helplines',
+  asyncHandler(async (req, res) => {
+    const raw = req.body?.helplines;
+    if (!Array.isArray(raw) || raw.length > 30) {
+      throw validationError([{ field: 'helplines', message: 'Provide a list of up to 30 helpline entries' }]);
+    }
+
+    const entries = raw.map((item, idx) => {
+      const v = new Validator();
+      const region = v.str(item?.region, `helplines[${idx}].region`, { required: true, max: 80, label: 'Region' });
+      const name = v.str(item?.name, `helplines[${idx}].name`, { required: true, max: 140, label: 'Helpline name' });
+      const number = v.str(item?.number, `helplines[${idx}].number`, { required: true, max: 30, label: 'Phone number' });
+      const note = v.str(item?.note, `helplines[${idx}].note`, { max: 240, label: 'Note' }) ?? '';
+      const verifiedSource = v.str(item?.verifiedSource, `helplines[${idx}].verifiedSource`, { max: 160, label: 'Source' }) ?? '';
+      const verified = v.bool(item?.verified, `helplines[${idx}].verified`) ?? false;
+      if (number && !/^[+\d][\d\s-]{1,25}$/.test(number)) {
+        v.fail(`helplines[${idx}].number`, 'Enter a valid helpline number');
+      }
+      let bounds = null;
+      if (item?.bounds && typeof item.bounds === 'object') {
+        const minLat = v.num(item.bounds.minLat, `helplines[${idx}].bounds.minLat`, { min: -90, max: 90, required: true });
+        const maxLat = v.num(item.bounds.maxLat, `helplines[${idx}].bounds.maxLat`, { min: -90, max: 90, required: true });
+        const minLng = v.num(item.bounds.minLng, `helplines[${idx}].bounds.minLng`, { min: -180, max: 180, required: true });
+        const maxLng = v.num(item.bounds.maxLng, `helplines[${idx}].bounds.maxLng`, { min: -180, max: 180, required: true });
+        bounds = { minLat, maxLat, minLng, maxLng };
+      }
+      v.done();
+      return { region, name, number, note, verifiedSource, verified, bounds };
+    });
+
+    const doc = await HelplineConfig.findOneAndUpdate(
+      { key: 'default' },
+      { $set: { entries, updatedBy: req.user._id } },
+      { new: true, upsert: true }
+    );
+    res.json({ helplines: doc.entries });
   })
 );
 

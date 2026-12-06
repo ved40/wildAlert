@@ -139,8 +139,9 @@ async function sendFcmToToken(sa, accessToken, token, { title, body, data }) {
   if (!res.ok) {
     const errJson = await res.json().catch(() => ({}));
     const details = JSON.stringify(errJson);
-    const err = new Error(`FCM ${res.status}`);
-    if (res.status === 404 || /UNREGISTERED|NOT_FOUND/i.test(details)) {
+    const msg = errJson?.error?.message || `FCM ${res.status}`;
+    const err = new Error(`FCM ${res.status}: ${msg}`);
+    if (res.status === 404 || /UNREGISTERED|NOT_FOUND|not a valid FCM registration token/i.test(details)) {
       err.unregistered = true;
     }
     throw err;
@@ -223,10 +224,14 @@ export async function sendTestPush(responder) {
   if (!sa) return { ok: false, reason: 'FCM server credentials are not configured yet.' };
   if (!responder.fcmTokens?.length) return { ok: false, reason: 'No push device is registered for this account.' };
 
-  await sendFcmBatch(responder, {
-    title: 'WildAlert test alert',
-    body: 'Push notifications are active on this device. Incoming rescue alerts will appear here.',
-    data: { url: '/dashboard', severity: 'low', tag: 'wildalert-test' },
-  });
-  return { ok: true };
+  try {
+    await sendFcmBatch(responder, {
+      title: 'WildAlert test alert',
+      body: 'Push notifications are active on this device. Incoming rescue alerts will appear here.',
+      data: { url: '/dashboard', severity: 'low', tag: 'wildalert-test' },
+    });
+    return { ok: true };
+  } catch (err) {
+    return { ok: false, reason: err.message || 'Push delivery failed.' };
+  }
 }

@@ -27,7 +27,7 @@ export default function Login() {
     try {
       const { token, user } = await api.login({ email, password });
       signIn(token, user);
-      const home = user.role === 'admin' ? '/admin' : '/dashboard';
+      const home = user.role === 'admin' ? '/admin' : user.role === 'reporter' ? '/impact' : '/dashboard';
       const from = location.state?.from;
       navigate(from && from.startsWith('/') ? from : home, { replace: true });
     } catch (err) {
@@ -40,8 +40,8 @@ export default function Login() {
 
   return (
     <div className="mx-auto max-w-md py-4">
-      <h1 className="font-display text-2xl font-bold text-stone-900 sm:text-3xl">Responder sign in</h1>
-      <p className="mt-1.5 mb-5 text-sm text-stone-600">For licensed rescuers, veterinarians, and dispatch coordinators.</p>
+      <h1 className="font-display text-2xl font-bold text-stone-900 sm:text-3xl">Sign in to WildAlert</h1>
+      <p className="mt-1.5 mb-5 text-sm text-stone-600">For animal supporters, licensed rescuers, veterinarians, and coordinators.</p>
       <form onSubmit={submit} noValidate className="card space-y-4">
         <div>
           <label className="label" htmlFor="email">Email</label>
@@ -56,7 +56,7 @@ export default function Login() {
         <ErrorNote>{error}</ErrorNote>
         <button className="btn-primary w-full" disabled={busy}>{busy ? 'Signing in…' : 'Sign in'}</button>
         <p className="text-center text-sm text-stone-600">
-          New here? <Link className="font-medium text-forest-700 underline" to="/register">Register as a responder</Link>
+          New here? <Link className="font-medium text-forest-700 underline" to="/register">Create an account</Link>
         </p>
       </form>
     </div>

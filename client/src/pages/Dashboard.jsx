@@ -12,14 +12,18 @@ import {
   CrosshairIcon,
   ExternalLinkIcon,
   PhoneIcon,
+  PrinterIcon,
   SlidersIcon,
   SpeciesIcon,
 } from '../components/Icons.jsx';
+import RescueReportModal from '../components/RescueReportModal.jsx';
 import {
   disablePushAlerts,
   enablePushAlerts,
   getSavedFcmToken,
   listenForegroundPush,
+  saveFcmToken,
+  showForegroundNotification,
 } from '../utils/pwa.js';
 
 const mapsLink = (loc) => `https://www.google.com/maps?q=${loc.coordinates[1]},${loc.coordinates[0]}`;
@@ -47,6 +51,11 @@ function CaseBody({ c }) {
         <div className="flex flex-wrap gap-1.5">
           <SeverityBadge severity={c.triage?.severity} />
           <StatusBadge status={c.status} />
+          {c.handover?.requested && (
+            <span className="inline-flex items-center rounded-full bg-purple-50 px-2.5 py-0.5 text-xs font-medium text-purple-800 ring-1 ring-inset ring-purple-200">
+              Vet handover
+            </span>
+          )}
         </div>
       </div>
 
@@ -100,8 +109,11 @@ function CaseBody({ c }) {
   );
 }
 
-function ActiveCase({ c, onChanged }) {
+function ActiveCase({ c, userRole, onChanged }) {
   const [closing, setClosing] = useState(false);
+  const [handoverOpen, setHandoverOpen] = useState(false);
+  const [handoverNote, setHandoverNote] = useState('');
+  const [handoverMsg, setHandoverMsg] = useState('');
   const [outcome, setOutcome] = useState('');
   const [note, setNote] = useState('');
   const [busy, setBusy] = useState(false);
@@ -113,6 +125,27 @@ function ActiveCase({ c, onChanged }) {
     try {
       await api.setStatus(c._id, body);
       setClosing(false);
+      await onChanged();
+    } catch (e) {
+      setError(e.message);
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  async function sendHandover() {
+    setBusy(true);
+    setError('');
+    setHandoverMsg('');
+    try {
+      const res = await api.requestHandover(c._id, { note: handoverNote });
+      setHandoverOpen(false);
+      setHandoverNote('');
+      setHandoverMsg(
+        res.vetsAlerted > 0
+          ? `Handover request sent to ${res.vetsAlerted} nearby vet(s).`
+          : 'Handover flagged, though no available vet was found in range right now.'
+      );
       await onChanged();
     } catch (e) {
       setError(e.message);
@@ -140,18 +173,52 @@ function ActiveCase({ c, onChanged }) {
         </div>
       )}
 
+      {handoverMsg && (
+        <p className="mt-3 rounded-lg border border-purple-200 bg-purple-50 px-3 py-2 text-xs font-medium text-purple-900">
+          {handoverMsg}
+        </p>
+      )}
+
       <div className="mt-4 space-y-3">
         <ErrorNote>{error}</ErrorNote>
-        {!closing ? (
+        {!closing && !handoverOpen ? (
           <div className="flex flex-col gap-2 sm:flex-row sm:flex-wrap">
             {c.status === 'accepted' && (
               <button className="btn-primary w-full sm:w-auto" disabled={busy} onClick={() => run({ status: 'in_treatment' })}>
                 Animal secured — begin care
               </button>
             )}
+            {userRole !== 'vet' && !c.handover?.requested && (
+              <button className="btn-secondary w-full sm:w-auto" disabled={busy} onClick={() => setHandoverOpen(true)}>
+                Hand over to vet…
+              </button>
+            )}
             <button className="btn-secondary w-full sm:w-auto" disabled={busy} onClick={() => setClosing(true)}>
               Close case…
             </button>
+          </div>
+        ) : handoverOpen ? (
+          <div className="space-y-3 rounded-xl border border-purple-200 bg-purple-50/40 p-3.5">
+            <div>
+              <label className="label" htmlFor={`h-${c._id}`}>Note for the receiving veterinarian (optional)</label>
+              <textarea
+                id={`h-${c._id}`}
+                rows={2}
+                maxLength={500}
+                className="input"
+                placeholder="e.g. Bird stabilized in box, suspected wing fracture, ready for clinic transfer."
+                value={handoverNote}
+                onChange={(e) => setHandoverNote(e.target.value)}
+              />
+            </div>
+            <div className="flex flex-col gap-2 sm:flex-row">
+              <button className="btn-primary w-full sm:w-auto" disabled={busy} onClick={sendHandover}>
+                Alert nearby vets
+              </button>
+              <button className="btn-secondary w-full sm:w-auto" onClick={() => setHandoverOpen(false)}>
+                Cancel
+              </button>
+            </div>
           </div>
         ) : (
           <div className="space-y-3 rounded-xl border border-stone-200 bg-[#FAF9F5] p-3.5">
@@ -185,12 +252,18 @@ function ActiveCase({ c, onChanged }) {
   );
 }
 
+const HOURS = Array.from({ length: 24 }, (_, h) => `${String(h).padStart(2, '0')}:00`);
+
 function CoverageEditor({ user, onSaved, onClose }) {
   const [form, setForm] = useState({
     serviceRadiusKm: user.serviceRadiusKm ?? 25,
     species: user.species || [],
     phone: user.phone || '',
     organization: user.organization || '',
+    scheduleEnabled: Boolean(user.schedule?.enabled),
+    startHour: user.schedule?.startHour ?? 7,
+    endHour: user.schedule?.endHour ?? 21,
+    allowCriticalOverride: user.schedule?.allowCriticalOverride !== false,
   });
   const [fe, setFe] = useState({});
   const [error, setError] = useState('');
@@ -221,6 +294,12 @@ function CoverageEditor({ user, onSaved, onClose }) {
         species: form.species,
         phone: form.phone,
         organization: form.organization,
+        schedule: {
+          enabled: form.scheduleEnabled,
+          startHour: Number(form.startHour),
+          endHour: Number(form.endHour),
+          allowCriticalOverride: form.allowCriticalOverride,
+        },
       });
       onSaved(updated);
       onClose();
@@ -302,6 +381,57 @@ function CoverageEditor({ user, onSaved, onClose }) {
         </div>
         <FieldError message={fe.species} />
       </fieldset>
+      <div className="rounded-xl border border-stone-200 bg-white p-3.5 space-y-3">
+        <label className="flex items-center gap-2.5 text-sm font-medium text-stone-800">
+          <input
+            type="checkbox"
+            className="h-4 w-4 rounded"
+            checked={form.scheduleEnabled}
+            onChange={(e) => setForm((f) => ({ ...f, scheduleEnabled: e.target.checked }))}
+          />
+          Only alert me during active hours (IST · supports midnight-crossing windows like 22:00–06:00)
+        </label>
+        {form.scheduleEnabled && (
+          <div className="space-y-3">
+            <div className="grid grid-cols-2 gap-3 sm:max-w-xs">
+              <div>
+                <label className="label" htmlFor="sch-start">From (IST)</label>
+                <select
+                  id="sch-start"
+                  className="input"
+                  value={form.startHour}
+                  onChange={(e) => setForm((f) => ({ ...f, startHour: e.target.value }))}
+                >
+                  {HOURS.map((lbl, h) => <option key={h} value={h}>{lbl}</option>)}
+                </select>
+              </div>
+              <div>
+                <label className="label" htmlFor="sch-end">Until (IST)</label>
+                <select
+                  id="sch-end"
+                  className="input"
+                  value={form.endHour}
+                  onChange={(e) => setForm((f) => ({ ...f, endHour: e.target.value }))}
+                >
+                  {HOURS.map((lbl, h) => <option key={h} value={h}>{lbl}</option>)}
+                </select>
+              </div>
+            </div>
+            <label className="flex items-center gap-2.5 text-xs text-stone-700">
+              <input
+                type="checkbox"
+                className="h-4 w-4 rounded"
+                checked={form.allowCriticalOverride}
+                onChange={(e) => setForm((f) => ({ ...f, allowCriticalOverride: e.target.checked }))}
+              />
+              Emergency override: still alert me for critical life-threatening cases during quiet hours
+            </label>
+          </div>
+        )}
+        <p className="text-[11px] text-stone-500">
+          Dispatch automatically skips responders inactive for more than 72 hours (opening your dashboard refreshes your active status).
+        </p>
+      </div>
       <ErrorNote>{error}</ErrorNote>
       <div className="flex flex-col gap-2 sm:flex-row">
         <button className="btn-primary w-full sm:w-auto" disabled={busy}>
@@ -323,6 +453,7 @@ export default function Dashboard() {
   const [busyId, setBusyId] = useState('');
   const [locating, setLocating] = useState(false);
   const [editingProfile, setEditingProfile] = useState(false);
+  const [printOpen, setPrintOpen] = useState(false);
 
   const [pushServerReady, setPushServerReady] = useState(null);
   const [pushBusy, setPushBusy] = useState(false);
@@ -355,13 +486,24 @@ export default function Dashboard() {
   }, []);
 
   useEffect(() => {
+    if (user && user.pushDeviceCount === 0 && localPushToken) {
+      saveFcmToken('');
+      setLocalPushToken('');
+    }
+  }, [user, localPushToken]);
+
+  useEffect(() => {
     let unsub = () => {};
     let active = true;
     listenForegroundPush((payload) => {
       if (!active) return;
       const title = payload?.data?.title || payload?.notification?.title || 'New wildlife alert';
       const body = payload?.data?.body || payload?.notification?.body || '';
+      const severity = payload?.data?.severity || 'moderate';
+      const url = payload?.data?.url || '/dashboard';
+      const tag = payload?.data?.tag || 'wildalert-fg';
       setLiveAlert({ title, body });
+      showForegroundNotification({ title, body, url, severity, tag });
       load();
     }).then((fn) => {
       if (active) unsub = fn;
@@ -507,6 +649,7 @@ export default function Dashboard() {
           <p className="mt-1 text-sm text-stone-600">
             {user.role === 'vet' ? 'Veterinarian' : 'Licensed rescuer'}
             {user.organization ? ` · ${user.organization}` : ''} · {user.species.map(speciesLabel).join(', ')}
+            {user.schedule?.enabled ? ` · Active ${String(user.schedule.startHour).padStart(2, '0')}:00–${String(user.schedule.endHour).padStart(2, '0')}:00` : ''}
           </p>
         </div>
         <div className="grid grid-cols-1 gap-2 sm:flex sm:flex-wrap">
@@ -529,8 +672,19 @@ export default function Dashboard() {
             <SlidersIcon className="h-4 w-4" />
             Coverage
           </button>
+          <button
+            className="btn-secondary w-full sm:w-auto"
+            onClick={() => setPrintOpen(true)}
+          >
+            <PrinterIcon className="h-4 w-4 text-forest-700" />
+            PDF record
+          </button>
         </div>
       </div>
+
+      {printOpen && (
+        <RescueReportModal onClose={() => setPrintOpen(false)} />
+      )}
 
       {editingProfile && (
         <CoverageEditor
@@ -662,7 +816,9 @@ export default function Dashboard() {
         {cases.active.length === 0 ? (
           <p className="card text-sm text-stone-500">You have no active cases.</p>
         ) : (
-          <div className="space-y-3">{cases.active.map((c) => <ActiveCase key={c._id} c={c} onChanged={load} />)}</div>
+          <div className="space-y-3">
+            {cases.active.map((c) => <ActiveCase key={c._id} c={c} userRole={user.role} onChanged={load} />)}
+          </div>
         )}
       </section>
 

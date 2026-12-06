@@ -3,8 +3,9 @@ import { useAuth } from '../auth.jsx';
 
 export default function ErrorPage({ code = '404', title, children, action }) {
   const { user } = useAuth();
-  const home = !user ? '/' : user.role === 'admin' ? '/admin' : '/dashboard';
-  const label = !user ? 'Report an animal' : user.role === 'admin' ? 'Go to dispatch' : 'Go to my cases';
+  const isResponder = user?.role === 'rescuer' || user?.role === 'vet';
+  const home = user?.role === 'admin' ? '/admin' : isResponder ? '/dashboard' : '/';
+  const label = user?.role === 'admin' ? 'Go to dispatch' : isResponder ? 'Go to my cases' : 'Report an animal';
 
   return (
     <div className="mx-auto max-w-md py-12 text-center sm:py-16">

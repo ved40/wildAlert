@@ -44,6 +44,9 @@ export default function Admin() {
   const [respFilter, setRespFilter] = useState({ verified: '', role: '', q: '' });
   const respQ = useDebounced(respFilter.q);
 
+  const [helplines, setHelplines] = useState([]);
+  const [hlBusy, setHlBusy] = useState(false);
+
   const loadTop = useCallback(async () => {
     try {
       const [s, m, p] = await Promise.all([api.adminStats(), api.adminMap(), api.adminResponders({ verified: 'false', limit: 50 })]);
@@ -79,6 +82,9 @@ export default function Admin() {
     const t = setInterval(loadTop, 20_000);
     return () => clearInterval(t);
   }, [loadTop]);
+  useEffect(() => {
+    api.adminHelplines().then((d) => setHelplines(d.helplines || [])).catch(() => {});
+  }, []);
   useEffect(() => { loadCases(); }, [loadCases]);
   useEffect(() => { loadResp(); }, [loadResp]);
 
@@ -102,6 +108,33 @@ export default function Admin() {
       setError(e.message);
     }
   }
+
+  async function saveHelplines() {
+    setHlBusy(true);
+    setError('');
+    setNotice('');
+    try {
+      const res = await api.adminSaveHelplines(helplines);
+      setHelplines(res.helplines || []);
+      setNotice('Regional helpline settings saved.');
+    } catch (e) {
+      setError(e.message);
+    } finally {
+      setHlBusy(false);
+    }
+  }
+
+  const updateHelpline = (idx, key, val) =>
+    setHelplines((list) => list.map((h, i) => (i === idx ? { ...h, [key]: val } : h)));
+
+  const addHelpline = () =>
+    setHelplines((list) => [
+      ...list,
+      { region: '', name: '', number: '', note: '', verifiedSource: '', verified: false, bounds: null },
+    ]);
+
+  const removeHelpline = (idx) =>
+    setHelplines((list) => list.filter((_, i) => i !== idx));
 
   const setCF = (k) => (e) => { setCaseFilter((f) => ({ ...f, [k]: e.target.value })); setCasePage(1); };
   const setRF = (k) => (e) => { setRespFilter((f) => ({ ...f, [k]: e.target.value })); setRespPage(1); };
@@ -195,9 +228,12 @@ export default function Admin() {
             <div key={i._id} className={`card space-y-2 text-sm ${i.needsAdmin && !i.assignedTo ? 'border-red-200 bg-red-50' : ''}`}>
               <div className="flex flex-wrap items-center justify-between gap-2">
                 <span className="font-mono text-xs font-semibold text-stone-700">{i.trackingCode} · {speciesLabel(i.species)}</span>
-                <div className="flex gap-1.5">
+                <div className="flex flex-wrap gap-1.5">
                   <SeverityBadge severity={i.triage?.severity} />
                   <StatusBadge status={i.status} />
+                  {i.handover?.requested && (
+                    <span className="rounded-full bg-purple-100 px-2 py-0.5 text-[11px] font-semibold text-purple-800">Vet handover</span>
+                  )}
                 </div>
               </div>
               <p className="text-xs text-stone-600">
@@ -229,7 +265,14 @@ export default function Admin() {
                   <td className="px-4 py-3 font-mono text-xs">{i.trackingCode}</td>
                   <td className="px-4 py-3">{speciesLabel(i.species)}</td>
                   <td className="px-4 py-3"><SeverityBadge severity={i.triage?.severity} /></td>
-                  <td className="px-4 py-3"><StatusBadge status={i.status} /></td>
+                  <td className="px-4 py-3">
+                    <div className="flex flex-wrap items-center gap-1.5">
+                      <StatusBadge status={i.status} />
+                      {i.handover?.requested && (
+                        <span className="rounded-full bg-purple-100 px-2 py-0.5 text-[11px] font-semibold text-purple-800">Vet handover</span>
+                      )}
+                    </div>
+                  </td>
                   <td className="px-4 py-3">{i.assignedTo?.name || (i.needsAdmin ? <span className="font-medium text-red-700">None in range</span> : '—')}</td>
                   <td className="whitespace-nowrap px-4 py-3 text-stone-500">{new Date(i.createdAt).toLocaleString()}</td>
                   <td className="px-4 py-3 text-right">
@@ -277,6 +320,7 @@ export default function Admin() {
               <div className="flex items-center justify-between gap-2 pt-1">
                 <span className="text-xs text-stone-500">
                   {r.verified ? (r.available ? 'Verified · available' : 'Verified · unavailable') : 'Unverified'}
+                  {r.lastActiveAt ? ` · active ${new Date(r.lastActiveAt).toLocaleDateString()}` : ''}
                 </span>
                 <button className="btn-secondary !min-h-[36px] !px-3 !py-1.5 text-xs" onClick={() => verify(r._id, !r.verified)}>
                   {r.verified ? 'Revoke' : 'Approve'}
@@ -305,7 +349,12 @@ export default function Admin() {
                   <td className="px-4 py-3 capitalize">{r.role}</td>
                   <td className="px-4 py-3 text-stone-600">{r.species.map(speciesLabel).join(', ')}</td>
                   <td className="px-4 py-3 font-semibold">{r.stats.rescued}</td>
-                  <td className="px-4 py-3">{r.verified ? (r.available ? 'Verified · available' : 'Verified · unavailable') : 'Unverified'}</td>
+                  <td className="px-4 py-3">
+                    <p>{r.verified ? (r.available ? 'Verified · available' : 'Verified · unavailable') : 'Unverified'}</p>
+                    {r.lastActiveAt && (
+                      <p className="text-xs text-stone-400">Active {new Date(r.lastActiveAt).toLocaleDateString()}</p>
+                    )}
+                  </td>
                   <td className="px-4 py-3 text-right">
                     <button className="btn-secondary !px-3 !py-1.5" onClick={() => verify(r._id, !r.verified)}>
                       {r.verified ? 'Revoke' : 'Approve'}
@@ -320,6 +369,58 @@ export default function Admin() {
           </table>
         </div>
         <Pagination meta={resp.meta} onPage={setRespPage} label="responders" />
+      </section>
+
+      <section className="card space-y-4">
+        <div className="flex flex-wrap items-start justify-between gap-2">
+          <div>
+            <h2 className="text-lg font-semibold">Regional helplines (escalation fallback)</h2>
+            <p className="text-xs text-stone-500">
+              Only numbers marked <strong>Verified</strong> appear to reporters when no responder is in range.
+              Always verify numbers against official state Forest Department directories before enabling.
+            </p>
+          </div>
+          <div className="flex gap-2">
+            <button type="button" className="btn-secondary !min-h-[36px] !px-3 !py-1.5 text-xs" onClick={addHelpline}>
+              + Add helpline
+            </button>
+            <button type="button" className="btn-primary !min-h-[36px] !px-3.5 !py-1.5 text-xs" disabled={hlBusy} onClick={saveHelplines}>
+              {hlBusy ? 'Saving…' : 'Save helplines'}
+            </button>
+          </div>
+        </div>
+
+        <div className="space-y-3">
+          {helplines.map((h, idx) => (
+            <div key={idx} className="grid gap-2.5 rounded-xl border border-stone-200 bg-[#FAF9F5] p-3 sm:grid-cols-12 sm:items-end">
+              <div className="sm:col-span-2">
+                <label className="label text-xs">Region</label>
+                <input className="input !min-h-[36px] !py-1.5 text-xs" value={h.region} onChange={(e) => updateHelpline(idx, 'region', e.target.value)} />
+              </div>
+              <div className="sm:col-span-3">
+                <label className="label text-xs">Helpline name</label>
+                <input className="input !min-h-[36px] !py-1.5 text-xs" value={h.name} onChange={(e) => updateHelpline(idx, 'name', e.target.value)} />
+              </div>
+              <div className="sm:col-span-2">
+                <label className="label text-xs">Number</label>
+                <input className="input !min-h-[36px] !py-1.5 font-mono text-xs" value={h.number} onChange={(e) => updateHelpline(idx, 'number', e.target.value)} />
+              </div>
+              <div className="sm:col-span-3">
+                <label className="label text-xs">Official source / note</label>
+                <input className="input !min-h-[36px] !py-1.5 text-xs" value={h.verifiedSource || ''} placeholder="e.g. aranya.gov.in" onChange={(e) => updateHelpline(idx, 'verifiedSource', e.target.value)} />
+              </div>
+              <div className="flex items-center justify-between gap-2 sm:col-span-2">
+                <label className="flex items-center gap-1.5 text-xs font-medium text-stone-700">
+                  <input type="checkbox" className="h-4 w-4 rounded" checked={Boolean(h.verified)} onChange={(e) => updateHelpline(idx, 'verified', e.target.checked)} />
+                  Verified
+                </label>
+                <button type="button" className="text-xs font-medium text-red-700 hover:underline" onClick={() => removeHelpline(idx)}>
+                  Remove
+                </button>
+              </div>
+            </div>
+          ))}
+        </div>
       </section>
     </div>
   );
